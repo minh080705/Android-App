@@ -1,120 +1,62 @@
 package com.example.myapplication;
 
-import android.os.Bundle;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.Toast;
-import android.Manifest;
-import android.app.PendingIntent;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-
-import androidx.core.app.ActivityCompat;
-
-import com.google.android.gms.location.Geofence;
-import com.google.android.gms.location.GeofencingRequest;
-import com.google.android.gms.location.LocationServices;
-
+import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
-import com.google.android.gms.location.GeofencingClient;
-import com.google.android.gms.maps.CameraUpdateFactory;
-import com.google.android.gms.maps.GoogleMap;
-import com.google.android.gms.maps.OnMapReadyCallback;
-import com.google.android.gms.maps.SupportMapFragment;
-import com.google.android.gms.maps.model.LatLng;
-import com.google.android.gms.maps.model.MarkerOptions;
 
-public class MainActivity extends AppCompatActivity implements OnMapReadyCallback {
+public class MainActivity extends AppCompatActivity {
 
-    private GoogleMap mMap;
-    private double selectedLat = 21.0285;
-    private double selectedLng = 105.8542;
-
-    EditText edtNote;
-    Button btnAdd;
-
-    GeofencingClient geofencingClient;
+    RecyclerView recyclerView;
+    AppDatabase db;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        edtNote = findViewById(R.id.edtNote);
-        btnAdd = findViewById(R.id.btnAdd);
+        db = AppDatabase.getInstance(this);
 
-        geofencingClient = LocationServices.getGeofencingClient(this);
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
-        SupportMapFragment mapFragment =
-                (SupportMapFragment) getSupportFragmentManager()
-                        .findFragmentById(R.id.map);
-
-        mapFragment.getMapAsync(this);
-
-        btnAdd.setOnClickListener(v -> {
-            String note = edtNote.getText().toString();
-            addGeofence(note);
+        findViewById(R.id.btnAdd).setOnClickListener(v -> {
+            startActivity(new Intent(this, AddTaskActivity.class));
         });
+
+        startWorker();
     }
 
     @Override
-    public void onMapReady(GoogleMap googleMap) {
-        mMap = googleMap;
+    protected void onResume() {
+        super.onResume();
+        loadTasks();
+    }
+    private void loadTasks() {
+        List<Task> tasks = db.taskDao().getAllTasks();
 
-        LatLng hanoi = new LatLng(selectedLat, selectedLng);
-        mMap.moveCamera(CameraUpdateFactory.newLatLngZoom(hanoi, 15));
-
-        mMap.setOnMapClickListener(latLng -> {
-            selectedLat = latLng.latitude;
-            selectedLng = latLng.longitude;
-
-            mMap.clear();
-
-            mMap.addMarker(new MarkerOptions()
-                    .position(latLng)
-                    .title("Đã chọn"));
-
-            Toast.makeText(this,
-                    "Đã chọn vị trí",
-                    Toast.LENGTH_SHORT).show();
-        });
+        TaskAdapter adapter = new TaskAdapter(tasks);
+        recyclerView.setAdapter(adapter);
     }
 
-    private void addGeofence(String note) {
+    private void startWorker() {
+        PeriodicWorkRequest work =
+                new PeriodicWorkRequest.Builder(LocationWorker.class,
+                        15, TimeUnit.MINUTES)
+                        .build();
 
-        Geofence geofence = new Geofence.Builder()
-                .setRequestId(note)
-                .setCircularRegion(selectedLat, selectedLng, 200)
-                .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
-                .build();
-
-        GeofencingRequest request = new GeofencingRequest.Builder()
-                .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
-                .addGeofence(geofence)
-                .build();
-
-        Intent intent = new Intent(this, GeofenceBroadcastReceiver.class);
-        intent.putExtra("note", note);
-
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                this, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "location_worker",
+                ExistingPeriodicWorkPolicy.KEEP,
+                work
         );
-
-        if (ActivityCompat.checkSelfPermission(this,
-                Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-            return;
-        }
-
-        geofencingClient.addGeofences(request, pendingIntent)
-                .addOnSuccessListener(aVoid ->
-                        Toast.makeText(this, "Đã thêm nhắc!", Toast.LENGTH_SHORT).show())
-                .addOnFailureListener(e ->
-                        Toast.makeText(this, "Lỗi: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 }
