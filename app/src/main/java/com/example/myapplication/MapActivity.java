@@ -32,7 +32,6 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
     @Override
     public void onMapReady(GoogleMap googleMap) {
         map = googleMap;
-
         map.setOnMapClickListener(latLng -> {
             selectedLatLng = latLng;
             map.clear();
@@ -50,5 +49,6 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
             setResult(RESULT_OK, intent);
             finish();
         });
+
     }
 }
