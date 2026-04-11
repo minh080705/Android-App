@@ -23,4 +23,8 @@ public interface TaskDao {
 
     @Query("SELECT * FROM tasks")
     List<Task> getAllTasks();
+    @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
+    Task getTaskById(int taskId);
+    @Query("DELETE FROM tasks WHERE id = :taskId")
+    void deleteTaskById(int taskId);
 }

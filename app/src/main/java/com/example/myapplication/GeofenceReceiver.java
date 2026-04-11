@@ -3,43 +3,49 @@ package com.example.myapplication;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-
 import com.google.android.gms.location.Geofence;
+import com.google.android.gms.location.GeofencingClient;
 import com.google.android.gms.location.GeofencingEvent;
+import com.google.android.gms.location.LocationServices;
+import java.util.Collections;
 
 public class GeofenceReceiver extends BroadcastReceiver {
 
-
     @Override
     public void onReceive(Context context, Intent intent) {
-        android.util.Log.d("GEOFENCE", "ENTER TRIGGER");
-
         GeofencingEvent event = GeofencingEvent.fromIntent(intent);
 
-        if (event.hasError()) return;
+        if (event == null || event.hasError()) return;
 
         if (event.getGeofenceTransition() == Geofence.GEOFENCE_TRANSITION_ENTER) {
-            android.util.Log.d("GEOFENCE", "ENTER TRIGGER");
 
-            for (Geofence geofence : event.getTriggeringGeofences()) {
+            final PendingResult pendingResult = goAsync();
 
-                String id = geofence.getRequestId();
+            new Thread(() -> {
+                try {
+                    AppDatabase db = AppDatabase.getInstance(context);
+                    GeofencingClient client = LocationServices.getGeofencingClient(context);
 
-                AppDatabase db = AppDatabase.getInstance(context);
-                Task task = null;
+                    for (Geofence geofence : event.getTriggeringGeofences()) {
+                        try {
+                            String requestId = geofence.getRequestId();
+                            int taskId = Integer.parseInt(requestId);
+                            Task task = db.taskDao().getTaskById(taskId);
 
-                for (Task t : db.taskDao().getAllTasks()) {
-                    if (String.valueOf(t.id).equals(id)) {
-                        task = t;
-                        break;
+                            if (task != null) {
+                                NotificationUtils.showNotification(context, "Bạn đã đến: " + task.title);
+                                client.removeGeofences(Collections.singletonList(requestId));
+
+                                db.taskDao().delete(task);
+                            }
+                        } catch (NumberFormatException e) {
+                            e.printStackTrace();
+                        }
                     }
+                } finally {
+                    pendingResult.finish();
                 }
-
-                if (task != null) {
-                    NotificationUtils.showNotification(context, task.title);
-                }
-            }
+            }).start();
         }
     }
 }
-
