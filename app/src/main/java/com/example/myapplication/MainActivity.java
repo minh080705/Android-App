@@ -114,10 +114,37 @@ public class MainActivity extends AppCompatActivity {
         new Thread(() -> {
             List<Task> tasks = db.taskDao().getAllTasks();
             runOnUiThread(() -> {
-                TaskAdapter adapter = new TaskAdapter(tasks);
-                recyclerView.setAdapter(adapter);
+                TaskAdapter adapter = (TaskAdapter) recyclerView.getAdapter();
+                if (adapter == null) {
+                    adapter = new TaskAdapter(tasks, task -> {
+                        Intent intent = new Intent(MainActivity.this, AddTaskActivity.class);
+                        intent.putExtra("task_id", task.id);
+                        startActivity(intent);
+                    });
+                    recyclerView.setAdapter(adapter);
+                } else {
+                    adapter.list = tasks;
+                    adapter.notifyDataSetChanged();
+                }
+                requestLocation();
             });
         }).start();
+    }
+
+    private void requestLocation() {
+        if (androidx.core.app.ActivityCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(this)
+                .getLastLocation()
+                .addOnSuccessListener(location -> {
+                    if (location != null) {
+                        TaskAdapter adapter = (TaskAdapter) recyclerView.getAdapter();
+                        if (adapter != null) {
+                            adapter.setCurrentLocation(location);
+                        }
+                    }
+                });
     }
 
     public void deleteTask(Context context, Task task) {

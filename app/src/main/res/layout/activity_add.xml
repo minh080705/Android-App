@@ -29,6 +29,19 @@
         android:layout_height="wrap_content"/>
 
     <Button
+        android:id="@+id/btnTime"
+        android:text="Chọn thời gian dự kiến"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
+    <TextView
+        android:id="@+id/txtSelectedTime"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:text="Chưa chọn thời gian"/>
+
+    <Button
         android:id="@+id/btnSave"
         android:text="Lưu"
         android:layout_width="match_parent"

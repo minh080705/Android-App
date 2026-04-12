@@ -20,12 +20,15 @@ public class Task {
     public String routePoints;
 
     public boolean isNotified;
+    
+    public long createdAt;
+    public long scheduledTime;
 
     public Task() {}
 
     public Task(String title, String description, String type,
                 Double latitude, Double longitude,
-                Float radius, String routePoints) {
+                Float radius, String routePoints, long scheduledTime) {
 
         this.title = title;
         this.description = description;
@@ -35,5 +38,7 @@ public class Task {
         this.radius = radius;
         this.routePoints = routePoints;
         this.isNotified = false;
+        this.createdAt = System.currentTimeMillis();
+        this.scheduledTime = scheduledTime;
     }
 }

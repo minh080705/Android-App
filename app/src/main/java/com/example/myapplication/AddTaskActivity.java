@@ -1,9 +1,12 @@
 package com.example.myapplication;
 
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.EditText;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -11,13 +14,21 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.gms.location.Geofence;
 import com.google.android.gms.location.GeofencingRequest;
 
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+
 public class AddTaskActivity extends AppCompatActivity {
     private com.google.android.gms.location.FusedLocationProviderClient fusedClient;
 
     EditText edtTitle, edtDesc;
     Spinner spinner;
-
+    TextView txtSelectedTime;
+    int taskId = -1;
+    long scheduledTime = 0;
     Double lat = null, lng = null;
+    private SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
     private void askPermissions() {
 
         java.util.List<String> permissions = new java.util.ArrayList<>();
@@ -51,12 +62,64 @@ public class AddTaskActivity extends AppCompatActivity {
         edtTitle = findViewById(R.id.edtTitle);
         edtDesc = findViewById(R.id.edtDesc);
         spinner = findViewById(R.id.spinnerType);
+        txtSelectedTime = findViewById(R.id.txtSelectedTime);
+
+        taskId = getIntent().getIntExtra("task_id", -1);
+        if (taskId != -1) {
+            loadTaskData(taskId);
+        }
 
         findViewById(R.id.btnMap).setOnClickListener(v -> {
-            startActivityForResult(new Intent(this, MapActivity.class), 100);
+            Intent intent = new Intent(this, MapActivity.class);
+            if (taskId != -1) {
+                intent.putExtra("task_id", taskId);
+                intent.putExtra("is_edit", true);
+            }
+            startActivityForResult(intent, 100);
         });
 
+        findViewById(R.id.btnTime).setOnClickListener(v -> showDateTimePicker());
+
         findViewById(R.id.btnSave).setOnClickListener(v -> saveTask());
+    }
+
+    private void showDateTimePicker() {
+        Calendar calendar = Calendar.getInstance();
+        if (scheduledTime > 0) calendar.setTimeInMillis(scheduledTime);
+
+        new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+            calendar.set(Calendar.YEAR, year);
+            calendar.set(Calendar.MONTH, month);
+            calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+
+            new TimePickerDialog(this, (view1, hourOfDay, minute) -> {
+                calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                calendar.set(Calendar.MINUTE, minute);
+
+                scheduledTime = calendar.getTimeInMillis();
+                txtSelectedTime.setText("Dự kiến: " + dateFormat.format(new Date(scheduledTime)));
+
+            }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show();
+
+        }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show();
+    }
+
+    private void loadTaskData(int id) {
+        new Thread(() -> {
+            Task task = AppDatabase.getInstance(this).taskDao().getTaskById(id);
+            if (task != null) {
+                runOnUiThread(() -> {
+                    edtTitle.setText(task.title);
+                    edtDesc.setText(task.description);
+                    lat = task.latitude;
+                    lng = task.longitude;
+                    scheduledTime = task.scheduledTime;
+                    if (scheduledTime > 0) {
+                        txtSelectedTime.setText("Dự kiến: " + dateFormat.format(new Date(scheduledTime)));
+                    }
+                });
+            }
+        }).start();
     }
 
     private void addGeofence(Task task) {
@@ -117,25 +180,45 @@ public class AddTaskActivity extends AppCompatActivity {
             return;
         }
 
-        Task task = new Task(
-                edtTitle.getText().toString(),
-                edtDesc.getText().toString(),
-                type,
-                lat, lng,
-                50f,
-                null
-        );
-
         new Thread(() -> {
+            Task task;
+            if (taskId != -1) {
+                task = AppDatabase.getInstance(this).taskDao().getTaskById(taskId);
+                if (task != null) {
+                    task.title = edtTitle.getText().toString();
+                    task.description = edtDesc.getText().toString();
+                    task.type = type;
+                    task.latitude = lat;
+                    task.longitude = lng;
+                    task.scheduledTime = scheduledTime;
+                    AppDatabase.getInstance(this).taskDao().update(task);
+                    
+                    // Remove old geofence
+                    com.google.android.gms.location.GeofencingClient client =
+                            com.google.android.gms.location.LocationServices.getGeofencingClient(this);
+                    client.removeGeofences(java.util.Collections.singletonList(String.valueOf(task.id)));
+                }
+            } else {
+                task = new Task(
+                        edtTitle.getText().toString(),
+                        edtDesc.getText().toString(),
+                        type,
+                        lat, lng,
+                        50f,
+                        null,
+                        scheduledTime
+                );
+                long id = AppDatabase.getInstance(this).taskDao().insert(task);
+                task.id = (int) id;
+            }
 
-            long id = AppDatabase.getInstance(this).taskDao().insert(task);
-            task.id = (int) id;
-
-            runOnUiThread(() -> {
-                NotificationUtils.showNotification(this, "Đã thêm task mới");
-                finish();
-            });
-            runOnUiThread(() -> addGeofence(task));
+            if (task != null) {
+                runOnUiThread(() -> {
+                    NotificationUtils.showNotification(this, taskId != -1 ? "Đã cập nhật task" : "Đã thêm task mới");
+                    finish();
+                });
+                runOnUiThread(() -> addGeofence(task));
+            }
         }).start();
 
     }
