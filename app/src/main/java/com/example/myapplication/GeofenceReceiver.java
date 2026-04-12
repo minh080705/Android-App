@@ -33,10 +33,16 @@ public class GeofenceReceiver extends BroadcastReceiver {
                             Task task = db.taskDao().getTaskById(taskId);
 
                             if (task != null) {
-                                NotificationUtils.showNotification(context, "Bạn đã đến: " + task.title);
-                                client.removeGeofences(Collections.singletonList(requestId));
+                                long currentTime = System.currentTimeMillis();
 
-                                db.taskDao().delete(task);
+                                if (task.reminderTime == null || currentTime >= task.reminderTime) {
+                                    NotificationUtils.showNotification(context, "Đã đến: " + task.title);
+                                    if (task.repeatMode == null || task.repeatMode.equals("none")) {
+                                        client.removeGeofences(Collections.singletonList(requestId));
+                                        db.taskDao().delete(task);
+                                    }
+                                } else {
+                                }
                             }
                         } catch (NumberFormatException e) {
                             e.printStackTrace();

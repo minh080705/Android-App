@@ -5,7 +5,6 @@ import androidx.room.PrimaryKey;
 
 @Entity(tableName = "tasks")
 public class Task {
-
     @PrimaryKey(autoGenerate = true)
     public int id;
 
@@ -18,14 +17,15 @@ public class Task {
     public Float radius;
 
     public String routePoints;
-
     public boolean isNotified;
+    public Long reminderTime;
+    public String repeatMode;
 
     public Task() {}
 
     public Task(String title, String description, String type,
                 Double latitude, Double longitude,
-                Float radius, String routePoints) {
+                Float radius, String routePoints, Long reminderTime) {
 
         this.title = title;
         this.description = description;
@@ -35,5 +35,7 @@ public class Task {
         this.radius = radius;
         this.routePoints = routePoints;
         this.isNotified = false;
+        this.reminderTime = reminderTime;
+        this.repeatMode = "none";
     }
 }

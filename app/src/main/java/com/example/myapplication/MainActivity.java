@@ -68,14 +68,12 @@ public class MainActivity extends AppCompatActivity {
                     android.view.View itemView = viewHolder.itemView;
                     android.graphics.Paint p = new android.graphics.Paint();
 
-                    // Vẽ nền đỏ
                     p.setColor(android.graphics.Color.parseColor("#D32F2F"));
                     android.graphics.RectF background = new android.graphics.RectF(
                             (float) itemView.getRight() + dX, (float) itemView.getTop() + 30,
                             (float) itemView.getRight(), (float) itemView.getBottom() - 30);
                     c.drawRoundRect(background, 40, 40, p);
 
-                    // Vẽ icon thùng rác (sử dụng icon hệ thống có sẵn)
                     android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(MainActivity.this, android.R.drawable.ic_menu_delete);
                     if (icon != null) {
                         int itemHeight = itemView.getBottom() - itemView.getTop();
@@ -98,9 +96,6 @@ public class MainActivity extends AppCompatActivity {
         };
 
         new ItemTouchHelper(simpleItemTouchCallback).attachToRecyclerView(recyclerView);
-
-        ItemTouchHelper itemTouchHelper = new ItemTouchHelper(simpleItemTouchCallback);
-        itemTouchHelper.attachToRecyclerView(recyclerView);
     }
 
 
@@ -108,6 +103,16 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         loadTasks();
+        if (mediaPlayer != null && !mediaPlayer.isPlaying()) {
+            mediaPlayer.start();
+        }
+    }
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+        }
     }
 
     private void loadTasks() {
